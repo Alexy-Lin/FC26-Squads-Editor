@@ -18,8 +18,17 @@ Findings that this module encodes (see docs/save-format.md):
 from __future__ import annotations
 
 import datetime
+import re
 
 EPOCH = datetime.date(1582, 10, 14)
+
+#: The ``CZUM`` field that stores the day counter.
+FIELD_NAME = "birthdate"
+
+#: Fields the editor shows as calendar dates instead of raw day counters.
+DATE_FIELDS = frozenset({FIELD_NAME})
+
+_ISO_DATE = re.compile(r"^(\d{1,4})-(\d{1,2})-(\d{1,2})$")
 
 #: Birthdates below this value are rejected by the game (invisible players).
 BIRTHDATE_MIN = 125812
@@ -76,6 +85,28 @@ def describe(value: int) -> str:
         return to_date(value).isoformat()
     except (TypeError, ValueError, OverflowError):
         return "?"
+
+
+def from_text(text: str) -> int:
+    """Parse a user supplied birthdate into the stored day counter.
+
+    ``1954-07-15`` is what the web editor's date input sends; the raw day
+    counter is still accepted so existing command line scripts keep working.
+    """
+    value = str(text if text is not None else "").strip()
+    if not value:
+        raise ValueError("出生日期不能为空")
+    if value.lstrip("+-").isdigit():
+        return int(value)
+    match = _ISO_DATE.match(value)
+    if not match:
+        raise ValueError(f"出生日期格式必须是 YYYY-MM-DD，例如 1954-07-15：{value}")
+    year, month, day = (int(part) for part in match.groups())
+    try:
+        calendar_date = datetime.date(year, month, day)
+    except ValueError as exc:
+        raise ValueError(f"出生日期不是有效日期：{value}") from exc
+    return (calendar_date - EPOCH).days
 
 
 def is_valid(value: int) -> bool:

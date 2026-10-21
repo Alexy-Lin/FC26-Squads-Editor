@@ -4,6 +4,7 @@ from core.name_resolver import NameResolver
 from core.sav_file import SavFile
 from core.traits import FC26_TRAIT1, FC26_TRAIT2, decode_traits
 from core.types import EFieldTypes
+from .birthdates import DATE_FIELDS, from_text as parse_birthdate
 from .changes import FieldChange
 
 
@@ -104,6 +105,12 @@ class PlayerService:
 
     @staticmethod
     def _parse_value(fd, raw_value: str, old_value):
+        field_name = (fd.field_name or fd.short_name_str or "").lower()
+        if field_name in DATE_FIELDS:
+            # The web editor shows these as YYYY-MM-DD dates; the raw day
+            # counter is still accepted for command line use.
+            value = parse_birthdate(raw_value)
+            return max(fd.range_low, min(fd.range_high, value))
         if fd.field_type == EFieldTypes.Integer:
             value = int(old_value or 0) + int(raw_value) if raw_value.startswith(("+", "-")) else int(raw_value)
             return max(fd.range_low, min(fd.range_high, value))

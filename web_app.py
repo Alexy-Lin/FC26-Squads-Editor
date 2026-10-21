@@ -18,6 +18,7 @@ from core.meta_parser import MetaDatabase
 from core.name_resolver import NameResolver
 from core.sav_file import SavFile
 from core.traits import FC26_TRAIT1, FC26_TRAIT2
+from services import birthdates
 from services.changes import ChangeSet, FieldChange, RecordChange
 from services.legend_service import LegendService
 from services.national_service import NationalService
@@ -216,19 +217,26 @@ class EditorState:
                 if not fd:
                     continue
                 options = option_maps.get(field_name)
-                category_fields.append({
+                is_date = field_name in birthdates.DATE_FIELDS
+                value = record.get(field_name, fd.range_low)
+                # Birthdates are stored as days since 1582-10-14; show them as
+                # real calendar dates (the editor converts them back on save).
+                field = {
                     "name": field_name,
                     "label": label,
-                    "value": record.get(field_name, fd.range_low),
+                    "value": birthdates.describe(value) if is_date else value,
                     "type": fd.field_type.name,
-                    "min": fd.range_low,
-                    "max": fd.range_high,
+                    "min": birthdates.describe(fd.range_low) if is_date else fd.range_low,
+                    "max": birthdates.describe(fd.range_high) if is_date else fd.range_high,
                     "read_only": field_name == "playerid",
                     "options": [
-                        {"value": value, "label": text}
-                        for value, text in sorted(options.items(), key=lambda item: item[0])
+                        {"value": option_value, "label": option_label}
+                        for option_value, option_label in sorted(options.items(), key=lambda item: item[0])
                     ] if options else [],
-                })
+                }
+                if is_date:
+                    field["format"] = "date"
+                category_fields.append(field)
             if category_fields:
                 fields.append({"name": category, "fields": category_fields})
         club_link = self.rosters.current_team_link(player_id, False)

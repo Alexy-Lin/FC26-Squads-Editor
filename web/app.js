@@ -656,7 +656,10 @@ function findField(player, name) {
 function renderField(field) {
   const attrs = `data-field="${field.name}" data-original="${escapeHtml(field.value)}"${field.read_only ? "" : " data-editable-input"}`;
   let control;
-  if (field.options.length) {
+  if (field.format === "date") {
+    // FC stores the birthdate as days since 1582-10-14; show a real date instead.
+    control = `<input type="date" ${attrs} value="${escapeHtml(field.value)}" min="${escapeHtml(field.min)}" max="${escapeHtml(field.max)}" ${field.read_only ? "readonly" : ""}>`;
+  } else if (field.options.length) {
     const selected = field.options.find(item => String(item.value) === String(field.value));
     const selectedLabel = selected?.label ?? field.value;
     const options = field.options.map(item => `
@@ -795,8 +798,11 @@ function bindPlayerEditorInput(input) {
   label?.addEventListener("click", () => input.click());
   input.addEventListener("click", () => {
     if (!input.dataset.editingStarted) {
-      input.value = "";
+      // Date fields keep their value so the calendar opens on the current
+      // birthday instead of making the user navigate decades back.
+      if (!hasQuickOptions && input.type !== "date") input.value = "";
       if (hasQuickOptions) {
+        input.value = "";
         delete input.dataset.optionValue;
         delete input.dataset.optionLabel;
         delete input.dataset.teamId;
